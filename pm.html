@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Colorful Project Management App — Prototype</title>
+  <style>
+    /* ---------- Theme & Layout ---------- */
+    :root{
+      --bg1: linear-gradient(135deg,#fff8f2,#f0f9ff);
+      --panel: #ffffff;
+      --muted: #6b7280;
+      --accentA: #7c3aed; /* purple */
+      --accentB: #06b6d4; /* teal */
+      --accentC: #ef4444; /* red */
+      --success: #10b981;
+      --glass: rgba(255,255,255,0.7);
+      --shadow: 0 8px 30px rgba(15,23,42,0.06);
+      --radius: 14px;
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial;color:#0f172a;background:var(--bg1);-webkit-font-smoothing:antialiased}
+    .app{display:grid;grid-template-columns:260px 1fr 360px;gap:18px;padding:18px;align-items:start;min-height:100vh}
+    header{grid-column:1/4;display:flex;justify-content:space-between;align-items:center;padding:14px;border-radius:12px;background:linear-gradient(90deg,#fff,#f8fafc);box-shadow:var(--shadow)}
+    header h1{margin:0;font-size:18px;color:var(--accentA);letter-spacing:0.2px}
+    header .controls{display:flex;gap:10px;align-items:center}
+    .card{background:var(--panel);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow)}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* ---------- LEFT: Users & Projects ---------- */
+    .left{height:calc(100vh - 120px);overflow:auto;padding:12px}
+    .user-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}
+    .user-row.active{background:linear-gradient(90deg,var(--accentA),var(--accentB));color:white}
+    .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0}
+    .small{font-size:13px}
+    .btn{padding:8px 12px;border-radius:10px;border:none;cursor:pointer;background:var(--accentA);color:white;font-weight:600}
+    .btn.ghost{background:transparent;color:var(--accentA);border:1px solid rgba(124,58,237,0.12)}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .project-pill{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px;margin-right:6px;background:linear-gradient(90deg,#fff,#f7fbff);border:1px solid rgba(0,0,0,0.04)}
+
+    /* ---------- CENTER: Main (Kanban / Calendar) ---------- */
+    .main{min-height:70vh;padding:12px}
+    .topbar{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+    input,select,textarea{padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.08);width:100%;font-size:14px}
+    .kanban{display:flex;gap:12px;align-items:flex-start}
+    .column{flex:1;min-width:240px}
+    .column .column-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .task{background:linear-gradient(180deg,#ffffff,#fbfdff);padding:10px;border-radius:12px;margin-bottom:10px;cursor:grab;border-left:6px solid transparent;box-shadow:0 6px 18px rgba(2,6,23,0.03)}
+    .task[data-priority="High"]{border-left-color:var(--accentC)}
+    .task[data-priority="Medium"]{border-left-color:var(--accentB)}
+    .task[data-priority="Low"]{border-left-color:var(--accentA)}
+    .task .title{font-weight:700}
+    .task .meta{font-size:12px;color:var(--muted);margin-top:6px}
+    .empty{min-height:30px;padding:8px;border-radius:8px;background:linear-gradient(90deg,#f8fafc,#fff);border:1px dashed rgba(0,0,0,0.04)}
+    .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;background:rgba(0,0,0,0.03);margin-right:6px}
+
+    /* ---------- RIGHT: Detail / Calendar ---------- */
+    .right{height:calc(100vh - 120px);overflow:auto;padding:12px}
+    .comments{max-height:300px;overflow:auto;margin-top:8px}
+    .comment{display:flex;gap:8px;padding:8px;border-radius:10px;margin-bottom:8px;background:linear-gradient(90deg,#fff,#fefefe);align-items:flex-start}
+    .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+    .day{min-height:80px;padding:8px;border-radius:8px;background:white;box-shadow:var(--shadow)}
+    .today{box-shadow:inset 0 0 0 2px rgba(124,58,237,0.08)}
+    .task-dot{display:block;padding:4px 6px;border-radius:999px;font-size:12px;margin-top:6px;border:1px solid rgba(0,0,0,0.06)}
+    .small-muted{font-size:12px;color:var(--muted)}
+
+    /* ---------- Modal ---------- */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.4);z-index:80}
+    .modal .inner{width:480px;max-width:95%;background:var(--panel);padding:16px;border-radius:12px;box-shadow:var(--shadow)}
+    .form-row{display:flex;gap:8px;margin-top:8px}
+    .form-row > * {flex:1}
+
+    /* ---------- Responsive ---------- */
+    @media(max-width:1000px){
+      .app{grid-template-columns:1fr;grid-template-rows:auto;gap:12px;padding:12px}
+      header{grid-column:1/2}
+      .right{order:3}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;gap:12px;align-items:center">
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46'><rect width='46' height='46' rx='10' fill='%237c3aed'/></svg>" alt="logo" style="border-radius:10px">
+      <div>
+        <h1>Colorful PM App — Social & Tasks</h1>
+        <div class="muted">Kanban • Calendar • Tasks • Comments</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="muted">Active: <strong id="activeUserDisplay">—</strong></div>
+      <button class="btn ghost" id="toggleViewBtn">Calendar</button>
+      <button class="btn" id="newProjectBtn">+ Project</button>
+      <button class="btn" id="newTaskBtn">+ Task</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <!-- LEFT: Users & Projects -->
+    <aside class="left card">
+      <h3>Users</h3>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input id="newUserName" placeholder="New user name" />
+        <button class="btn" id="addUserBtn">Add</button>
+      </div>
+      <div id="usersList" class="list"></div>
+
+      <hr style="margin:12px 0;border:none;border-top:1px dashed rgba(0,0,0,0.06)">
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="muted">Admin Mode</div>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:6px">
+            <input type="checkbox" id="adminToggle"> <span class="muted">Enable</span>
+          </label>
+        </div>
+        <button class="btn ghost" id="seedBtn">Seed Demo</button>
+      </div>
+
+      <hr style="margin:12px 0;border:none;border-top:1px dashed rgba(0,0,0,0.06)">
+
+      <h4>Projects</h4>
+      <div id="projectsList" class="list"></div>
+      <div style="margin-top:10px">
+        <button class="btn ghost" id="showArchiveProjects">Show Archived</button>
+      </div>
+    </aside>
+
+    <!-- CENTER: Kanban or Calendar -->
+    <main class="main card">
+      <div class="topbar">
+        <input id="searchInput" placeholder="Search projects or tasks..." />
+        <select id="projectFilter"><option value="all">All Projects</option></select>
+        <button class="btn ghost" id="refreshBtn">Refresh</button>
+      </div>
+
+      <div id="kanbanArea">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div>
+            <h2 class="muted" style="margin:0">Kanban Board</h2>
+            <div class="small-muted">Drag tasks between columns. Click a task for details.</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn ghost" id="addTaskQuick">+ Quick Task</button>
+            <select id="viewProjectSelect"></select>
+          </div>
+        </div>
+
+        <div class="kanban" id="kanbanBoard"></div>
+      </div>
+
+      <div id="calendarArea" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div><h2 class="muted" style="margin:0">Calendar</h2><div class="small-muted">Month view</div></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn ghost" id="prevMonth">◀</button>
+            <div id="calendarMonth" class="muted"></div>
+            <button class="btn ghost" id="nextMonth">▶</button>
+          </div>
+        </div>
+        <div id="calendarGrid" class="calendar"></div>
+      </div>
+    </main>
+
+    <!-- RIGHT: Details -->
+    <aside class="right card">
+      <h3>Details</h3>
+      <div id="detailArea">
+        <div class="muted">Select a task to view or comment</div>
+      </div>
+      <hr style="margin:12px 0;border:none;border-top:1px dashed rgba(0,0,0,0.06)">
+      <div>
+        <h4>Archived</h4>
+        <div id="archivedList" class="small-muted">No archived items</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ---------- Modals ---------- -->
+  <div id="modal" class="modal"><div class="inner card" id="modalInner"></div></div>
+
+  <script>
+    /* ---------- Data model & persistence ---------- */
+    const STORAGE_KEY = 'pmapp_v2';
+    let state = {
+      users: [], // {id,name,isAdmin,avatar}
+      projects: [], // {id,title,desc,color,archived,closed,members:[],tasks:[]}
+      activeUserId: null,
+      adminMode: false
+    };
+
+    // Utilities
+    const uid = (p='id') => p + '_' + Math.random().toString(36).slice(2,9);
+    const nowISO = ()=> new Date().toISOString();
+
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function loadState(){ const raw = localStorage.getItem(STORAGE_KEY); if(raw) state = JSON.parse(raw); else { seedDemo(); saveState(); } }
+
+    /* ---------- DOM helpers ---------- */
+    function el(tag, attrs={}, children=[]){
+      const e=document.createElement(tag);
+      for(const k in attrs){
+        if(k==='class') e.className = attrs[k];
+        else if(k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+        else e.setAttribute(k, attrs[k]);
+      }
+      if(typeof children === 'string') e.innerHTML = children;
+      else (children||[]).forEach(c=> e.appendChild(typeof c==='string'? document.createTextNode(c) : c));
+      return e;
+    }
+
+    /* ---------- Render: Users & Projects ---------- */
+    function renderUsers(){
+      const container = document.getElementById('usersList');
+      container.innerHTML = '';
+      state.users.forEach(u=>{
+        const row = el('div',{class:'user-row ' + (state.activeUserId===u.id? 'active':''), onclick:()=>setActiveUser(u.id)},[
+          el('img',{src: u.avatar || ('https://api.dicebear.com/6.x/identicon/svg?seed='+encodeURIComponent(u.name)), class:'avatar'}),
+          el('div',{},[ el('div',{},[u.name + (u.isAdmin? ' (Admin)':'' ) ]), el('div',{class:'small-muted'},['ID: ' + u.id]) ])
+        ]);
+        container.appendChild(row);
+      });
+      document.getElementById('activeUserDisplay').textContent = (state.users.find(x=>x.id===state.activeUserId)||{name:'—'}).name;
+    }
+
+    function renderProjectsList(){
+      const pl = document.getElementById('projectsList');
+      pl.innerHTML = '';
+      const filter = document.getElementById('projectFilter');
+      filter.innerHTML = '<option value="all">All Projects</option>';
+      const viewSelect = document.getElementById('viewProjectSelect'); viewSelect.innerHTML = '<option value="all">All Projects</option>';
+      state.projects.forEach(p=>{
+        const item = el('div',{class:'user-row', onclick:()=>openProject(p.id)},[
+          el('div',{},[el('strong',{},[p.title])]),
+          el('div',{class:'small-muted'},[p.desc || '—'])
+        ]);
+        pl.appendChild(item);
+        const opt = el('option',{value:p.id}, [p.title]); filter.appendChild(opt); viewSelect.appendChild(opt.cloneNode(true));
+      });
+    }
+
+    /* ---------- Projects & Tasks CRUD ---------- */
+    function createProjectForm(){
+      openModal('Create Project', el('div',{},[
+        el('input',{id:'projTitle',placeholder:'Project title'}),
+        el('textarea',{id:'projDesc',placeholder:'Description', style:'margin-top:8px;min-height:80px;'}),
+        el('div',{class:'form-row'},[
+          el('input',{id:'projColor',type:'color',value:'#eef2ff'}),
+          el('button',{class:'btn', onclick:()=>{ const title=document.getElementById('projTitle').value.trim(); if(!title){alert('Title required');return;} createProject({title,desc:document.getElementById('projDesc').value, color:document.getElementById('projColor').value}); closeModal(); }}, ['Create'])
+        ])
+      ]));
+    }
+
+    function createProject({title,desc,color,members}) {
+      const p = { id: uid('proj'), title, desc:desc||'', color: color||randomColor(), archived:false, closed:false, members: members||[], tasks: [] };
+      state.projects.push(p); saveState(); renderAll(); openProject(p.id);
+    }
+
+    function createTaskForm(defaultProjectId){
+      const projOptions = state.projects.filter(p=>!p.archived).map(p=> el('option',{value:p.id},[p.title]));
+      openModal('Create Task', el('div',{},[
+        el('input',{id:'taskTitle',placeholder:'Task title'}),
+        el('textarea',{id:'taskDesc',placeholder:'Task description', style:'margin-top:6px;min-height:70px;'}),
+        el('div',{class:'form-row'},[
+          el('select',{id:'taskProject'}, projOptions ),
+          el('select',{id:'taskPriority'}, [el('option',{value:'High'},['High']), el('option',{value:'Medium', selected:true},['Medium']), el('option',{value:'Low'},['Low']) ]),
+          el('input',{id:'taskDue',type:'date'})
+        ]),
+        el('div',{class:'form-row'},[
+          el('select',{id:'taskAssignee'}, [el('option',{value:''},['Unassigned'])].concat(state.users.map(u=>el('option',{value:u.id},[u.name])))),
+          el('button',{class:'btn', onclick:()=>{ const title=document.getElementById('taskTitle').value.trim(); if(!title){alert('Title required');return;} const projId=document.getElementById('taskProject').value; createTask(projId,{title,desc:document.getElementById('taskDesc').value,due:document.getElementById('taskDue').value? document.getElementById('taskDue').value + 'T12:00:00.000Z' : null,priority:document.getElementById('taskPriority').value,assignee:document.getElementById('taskAssignee').value||null}); closeModal(); }}, ['Create Task'])
+        ])
+      ]));
+      if(defaultProjectId) document.getElementById('taskProject').value = defaultProjectId;
+    }
+
+    function createTask(projectId, {title,desc,due,priority,assignee}){
+      const proj = state.projects.find(p=>p.id===projectId); if(!proj){alert('Project not found'); return;}
+      const task = { id: uid('task'), title, desc: desc||'', due: due||null, priority: priority||'Medium', assignee: assignee||null, status: 'todo', comments: [], closed:false, archived:false, createdBy: state.activeUserId, createdAt: nowISO() };
+      proj.tasks.push(task); saveState(); renderAll(); renderTaskDetails(projectId, task.id);
+    }
+
+    function addComment(projectId, taskId, text){
+      const t = findTask(projectId, taskId); if(!t) return;
+      t.comments.push({ id: uid('c'), userId: state.activeUserId, text, createdAt: nowISO() });
+      saveState(); renderTaskDetails(projectId, taskId);
+    }
+
+    function findTask(projectId, taskId){ const p = state.projects.find(x=>x.id===projectId); if(!p) return null; return p.tasks.find(t=>t.id===taskId); }
+
+    function setActiveUser(id){ state.activeUserId = id; saveState(); renderAll(); }
+
+    function randomColor(){ const arr=['#fff7ed','#eef2ff','#fef2f2','#ecfccb','#ecfeff']; return arr[Math.floor(Math.random()*arr.length)]; }
+
+    /* ---------- Kanban rendering & drag-drop ---------- */
+    function getAllTasksWithProject(){ const arr=[]; state.projects.forEach(p=> p.tasks.forEach(t=> arr.push({...t, projectId: p.id, projectTitle: p.title}))); return arr; }
+
+    function renderKanban(){
+      const kanban = document.getElementById('kanbanBoard'); kanban.innerHTML='';
+      const columns = ['todo','inprogress','review','done'];
+      const filter = document.getElementById('viewProjectSelect').value;
+      columns.forEach(col => {
+        const colDiv = el('div',{class:'column'});
+        const title = el('div',{class:'column-title'},[ el('div',{},[col.toUpperCase()]), el('div',{},[ el('small',{class:'muted'},[ '(' + countTasks(col,filter) + ')' ]) ]) ]);
+        colDiv.appendChild(title);
+        const dropArea = el('div',{class:'empty', ondragover:(e)=>e.preventDefault(), ondrop:(e)=>onDrop(e,col)},[]);
+        const tasks = getAllTasksWithProject().filter(t=> t.status===col && !t.archived && (filter==='all' || t.projectId===filter));
+        if(tasks.length===0) dropArea.innerHTML = '<div class="small-muted">No tasks</div>';
+        tasks.forEach(t=>{
+          const tdiv = el('div',{class:'task', draggable:true, id:t.id, ondragstart:(ev)=>onDragStart(ev,t)},[
+            el('div',{class:'title'},[t.title]),
+            el('div',{class:'meta'},[ t.projectTitle ? el('span',{class:'tag'},[t.projectTitle]) : '', ' ', t.assignee? getUserName(t.assignee) : 'Unassigned', ' • ', t.priority ])
+          ]);
+          tdiv.dataset.priority = t.priority;
+          tdiv.onclick = (ev)=>{ ev.stopPropagation(); renderTaskDetails(t.projectId, t.id); }
+          dropArea.appendChild(tdiv);
+        });
+        colDiv.appendChild(dropArea);
+        kanban.appendChild(colDiv);
+      });
+    }
+
+    function onDragStart(ev, task){
+      ev.dataTransfer.setData('text/plain', JSON.stringify({taskId:task.id, projectId:task.projectId}));
+    }
+    function onDrop(ev, targetStatus){ ev.preventDefault(); const data = JSON.parse(ev.dataTransfer.getData('text/plain')); const t = findTask(data.projectId, data.taskId); if(!t) return; t.status = targetStatus; saveState(); renderAll(); }
+
+    function countTasks(status, filter='all'){ return getAllTasksWithProject().filter(t=> t.status===status && !t.archived && (filter==='all' || t.projectId===filter)).length; }
+
+    /* ---------- Task detail rendering ---------- */
+    function renderTaskDetails(projectId, taskId){
+      const pane = document.getElementById('detailArea'); pane.innerHTML = '';
+      if(!projectId || !taskId) { pane.innerHTML = '<div class="muted">Select a task to see details</div>'; return; }
+      const t = findTask(projectId, taskId); if(!t){ pane.innerHTML = '<div class="muted">Task not found</div>'; return; }
+      const p = state.projects.find(x=>x.id===projectId);
+      const top = el('div',{},[ el('h3',{},[t.title]), el('div',{class:'small-muted'},[`Project: ${p.title} • Status: ${t.status.toUpperCase()}`]) ]);
+      const meta = el('div',{style:'margin-top:8px;display:flex;gap:8px;align-items:center'},[
+        el('div',{},['Priority:']), 
+        el('select',{id:'selPriority', onchange:()=>{ t.priority = document.getElementById('selPriority').value; saveState(); renderAll(); renderTaskDetails(projectId,taskId); }}, ['High','Medium','Low'].map(pr=> el('option',{value:pr, selected:t.priority===pr},[pr]))),
+        el('div',{},['Assignee:']),
+        el('select',{id:'selAssignee', onchange:()=>{ t.assignee = document.getElementById('selAssignee').value || null; saveState(); renderAll(); renderTaskDetails(projectId,taskId); }}, [ el('option',{value:''},['Unassigned']) ].concat(state.users.map(u=> el('option',{value:u.id, selected:t.assignee===u.id}, [u.name])))),
+      ]);
+      const desc = el('div',{style:'margin-top:10px'},[ el('div',{},['Description:']), el('div',{},[t.desc || '—']) ]);
+      const dates = el('div',{class:'small-muted', style:'margin-top:8px'},[ 'Created: ' + new Date(t.createdAt).toLocaleString(), ' • Due: ' + (t.due? new Date(t.due).toLocaleDateString() : '—') ]);
+      const actions = el('div',{style:'display:flex;gap:8px;margin-top:10px'},[
+        el('button',{class:'btn', onclick:()=>{ t.closed = !t.closed; saveState(); renderAll(); renderTaskDetails(projectId,taskId); }}, [ t.closed ? 'Reopen' : 'Close' ]),
+        el('button',{class:'btn ghost', onclick:()=>{ t.archived = true; saveState(); renderAll(); renderTaskDetails(projectId,taskId); }}, ['Archive']),
+        el('button',{class:'btn ghost', onclick:()=>{ if(confirm('Delete this task?')){ const proj = state.projects.find(p=>p.id===projectId); proj.tasks = proj.tasks.filter(x=>x.id!==taskId); saveState(); renderAll(); pane.innerHTML='<div class=\"muted\">Select a task to see details</div>'; } }}, ['Delete'])
+      ]);
+
+      // Comments
+      const commentBox = el('div',{style:'margin-top:12px'},[
+        el('h4',{},['Comments']),
+        el('div',{style:'display:flex;gap:8px;margin-top:8px'},[ el('input',{id:'newComment', placeholder:'Write a comment...'}), el('button',{class:'btn', onclick:()=>{ const v = document.getElementById('newComment').value.trim(); if(!v) return; addComment(projectId,taskId,v); document.getElementById('newComment').value=''; }}, ['Comment']) ]),
+        el('div',{class:'comments', id:'commentsListArea'}, t.comments.length? t.comments.map(c=> commentEl(c)) : el('div',{class:'small-muted'},['No comments yet']))
+      ]);
+
+      pane.appendChild(top); pane.appendChild(meta); pane.appendChild(desc); pane.appendChild(dates); pane.appendChild(actions); pane.appendChild(commentBox);
+      function commentEl(c){
+        const u = state.users.find(x=>x.id===c.userId)||{name:'Unknown'};
+        return el('div',{class:'comment'}, [
+          el('img',{src:'https://api.dicebear.com/6.x/initials/svg?seed='+encodeURIComponent(u.name),'style':'width:36px;height:36px;border-radius:50%'}),
+          el('div',{}, [ el('div',{},[ el('strong',{},[u.name]), ' ', el('span',{class:'small-muted'},['• ' + new Date(c.createdAt).toLocaleString()]) ]), el('div',{},[c.text]) ])
+        ]);
+      }
+    }
+
+    /* ---------- Calendar ---------- */
+    let calDate = new Date();
+    function renderCalendar(){
+      const grid = document.getElementById('calendarGrid'); grid.innerHTML='';
+      const monthLabel = document.getElementById('calendarMonth'); monthLabel.textContent = calDate.toLocaleString(undefined,{month:'long',year:'numeric'});
+      const first = new Date(calDate.getFullYear(), calDate.getMonth(), 1);
+      const startDay = first.getDay();
+      const daysInMonth = new Date(calDate.getFullYear(), calDate.getMonth()+1, 0).getDate();
+      for(let i=0;i<startDay;i++) grid.appendChild(el('div',{class:'day', style:'background:transparent;box-shadow:none'}));
+      for(let d=1;d<=daysInMonth;d++){
+        const cellDate = new Date(calDate.getFullYear(), calDate.getMonth(), d);
+        const iso = cellDate.toISOString().slice(0,10);
+        const dayDiv = el('div',{class:'day' + (isToday(cellDate)?' today':'' )},[ el('div',{},['<strong>'+d+'</strong>']) ]);
+        const tasks = getAllTasksWithProject().filter(t=> t.due && t.due.slice(0,10) === iso && !t.archived);
+        tasks.forEach(t=> dayDiv.appendChild(el('div',{class:'task-dot'},[t.title])));
+        grid.appendChild(dayDiv);
+      }
+    }
+    function isToday(d){ const t=new Date(); return d.getFullYear()===t.getFullYear() && d.getMonth()===t.getMonth() && d.getDate()===t.getDate(); }
+
+    /* ---------- Modal helpers ---------- */
+    function openModal(title, contentEl){
+      const modal = document.getElementById('modal'); const inner = document.getElementById('modalInner');
+      inner.innerHTML = ''; inner.appendChild(el('div',{},[ el('h3',{},[title]) ]));
+      inner.appendChild(contentEl);
+      modal.style.display = 'flex';
+      modal.onclick = (e)=>{ if(e.target===modal) closeModal(); };
+    }
+    function closeModal(){ document.getElementById('modal').style.display = 'none'; document.getElementById('modalInner').innerHTML=''; }
+
+    /* ---------- Actions: open project, quick task ---------- */
+    function openProject(projectId){
+      document.getElementById('projectFilter').value = projectId; document.getElementById('viewProjectSelect').value = projectId;
+      renderAll();
+    }
+
+    function addQuickTask(){
+      const projectId = document.getElementById('viewProjectSelect').value === 'all' ? (state.projects[0] && state.projects[0].id) : document.getElementById('viewProjectSelect').value;
+      if(!projectId){ alert('Create a project first'); return; }
+      const title = prompt('Task title'); if(!title) return;
+      const due = prompt('Due date (YYYY-MM-DD) or leave blank') || null;
+      createTask(projectId, { title, desc:'', due: due ? due + 'T12:00:00.000Z' : null, priority:'Medium', assignee: state.activeUserId });
+    }
+
+    /* ---------- Utility UI ---------- */
+    function getUserName(id){ const u = state.users.find(x=>x.id===id); return u? u.name : '—'; }
+
+    /* ---------- Seed demo ---------- */
+    function seedDemo(){
+      state.users = [{id:'u_admin',name:'Choomu',isAdmin:true,avatar:''},{id:'u_sidd',name:'Sidd',isAdmin:false,avatar:''},{id:'u_sana',name:'Sana',isAdmin:false,avatar:''}];
+      state.activeUserId = 'u_admin'; state.adminMode = true;
+      const p1 = { id:'proj_1', title:'Website Redesign', desc:'Refresh UI and content', color:'#eef2ff', archived:false, closed:false, members:['u_admin','u_sidd'], tasks:[] };
+      const p2 = { id:'proj_2', title:'Mobile App', desc:'Build MVP', color:'#fff7ed', archived:false, closed:false, members:['u_admin','u_sana'], tasks:[] };
+      p1.tasks.push({ id:'task_a', title:'Create wireframes', desc:'Sketch key pages', due: new Date().toISOString(), priority:'High', assignee:'u_sidd', status:'todo', comments:[], closed:false, archived:false, createdBy:'u_admin', createdAt: nowISO() });
+      p1.tasks.push({ id:'task_b', title:'Develop header', desc:'Implement header component', due:null, priority:'Medium', assignee:null, status:'inprogress', comments:[], closed:false, archived:false, createdBy:'u_admin', createdAt: nowISO() });
+      p2.tasks.push({ id:'task_c', title:'Auth flow', desc:'Login & register', due:null, priority:'High', assignee:'u_sana', status:'review', comments:[], closed:false, archived:false, createdBy:'u_admin', createdAt: nowISO() });
+      state.projects = [p1,p2]; saveState(); renderAll();
+    }
+
+    /* ---------- Top-level render ---------- */
+    function renderAll(){
+      renderUsers(); renderProjectsList(); renderKanban(); renderCalendar(); renderArchived(); populateFilters(); renderTaskDetails(null,null);
+      document.getElementById('adminToggle').checked = state.adminMode;
+      document.getElementById('activeUserDisplay').textContent = (state.users.find(u=>u.id===state.activeUserId)||{name:'—'}).name;
+    }
+
+    function populateFilters(){
+      const f = document.getElementById('projectFilter'); const v = document.getElementById('viewProjectSelect');
+      f.innerHTML = '<option value="all">All Projects</option>'; v.innerHTML = '<option value="all">All Projects</option>';
+      state.projects.forEach(p=>{ f.appendChild(el('option',{value:p.id},[p.title])); v.appendChild(el('option',{value:p.id},[p.title])); });
+    }
+
+    function renderArchived(){
+      const list = document.getElementById('archivedList'); const archived = [];
+      state.projects.forEach(p=>{
+        if(p.archived) archived.push({type:'project',title:p.title,id:p.id});
+        p.tasks.forEach(t=>{ if(t.archived) archived.push({type:'task',title: t.title, id:t.id})});
+      });
+      if(archived.length===0) list.textContent='No archived items';
+      else { list.innerHTML=''; archived.forEach(a => list.appendChild(el('div',{},[ a.type==='project' ? 'Project: ' : 'Task: ', el('strong',{},[a.title]) ])) ) }
+    }
+
+    /* ---------- Event bindings ---------- */
+    document.getElementById('addUserBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('newUserName').value.trim(); if(!name) return alert('Enter a name');
+      const u = { id: uid('u'), name, isAdmin:false, avatar: '' }; state.users.push(u); state.activeUserId = u.id; saveState(); document.getElementById('newUserName').value=''; renderAll();
+    });
+
+    document.getElementById('seedBtn').addEventListener('click', ()=>{
+      if(confirm('Seed demo data (will overwrite)?')){ seedDemo(); }
+    });
+
+    document.getElementById('newProjectBtn').addEventListener('click', ()=> createProjectForm());
+    document.getElementById('newTaskBtn').addEventListener('click', ()=> createTaskForm());
+    document.getElementById('addTaskQuick').addEventListener('click', ()=> addQuickTask());
+    document.getElementById('showArchiveProjects').addEventListener('click', ()=> {
+      const list = state.projects.filter(p=>p.archived).map(p=>p.title).join('\\n') || 'No archived projects';
+      alert(list);
+    });
+    document.getElementById('refreshBtn').addEventListener('click', ()=> renderAll());
+    document.getElementById('toggleViewBtn').addEventListener('click', ()=>{
+      const k = document.getElementById('kanbanArea'), c = document.getElementById('calendarArea');
+      if(k.style.display === 'none'){ k.style.display='block'; c.style.display='none'; document.getElementById('toggleViewBtn').textContent='Calendar'; }
+      else { k.style.display='none'; c.style.display='block'; document.getElementById('toggleViewBtn').textContent='Kanban'; }
+    });
+
+    document.getElementById('prevMonth').addEventListener('click', ()=>{ calDate.setMonth(calDate.getMonth()-1); renderCalendar(); });
+    document.getElementById('nextMonth').addEventListener('click', ()=>{ calDate.setMonth(calDate.getMonth()+1); renderCalendar(); });
+
+    document.getElementById('viewProjectSelect').addEventListener('change', ()=> renderAll() );
+    document.getElementById('projectFilter').addEventListener('change', ()=> renderAll() );
+
+    document.getElementById('adminToggle').addEventListener('change', (e)=>{ state.adminMode = e.target.checked; saveState(); renderAll(); });
+
+    document.getElementById('searchInput').addEventListener('input', (e)=> {
+      const q = e.target.value.trim().toLowerCase();
+      // simple client-side search: filter kanban rendering by hiding unrelated tasks (we'll just rerender and include only matching)
+      // For simplicity, when search is non-empty, we'll set viewProjectSelect to 'all' and render only tasks matching query by title
+      if(!q) renderAll();
+      else {
+        // Render a temporary filtered kanban
+        const matches = getAllTasksWithProject().filter(t=> t.title.toLowerCase().includes(q) || (t.desc && t.desc.toLowerCase().includes(q)));
+        // Build a minimal custom view
+        const kanban = document.getElementById('kanbanBoard'); kanban.innerHTML='';
+        ['todo','inprogress','review','done'].forEach(col=>{
+          const colDiv = el('div',{class:'column'});
+          const title = el('div',{class:'column-title'},[ el('div',{},[col.toUpperCase()]), el('div',{},[ el('small',{class:'muted'},[ '(' + matches.filter(m=>m.status===col).length + ')' ]) ]) ]);
+          colDiv.appendChild(title);
+          const dropArea = el('div',{class:'empty'},[]);
+          const tasks = matches.filter(m=>m.status===col);
+          if(tasks.length===0) dropArea.innerHTML = '<div class=\"small-muted\">No tasks</div>';
+          tasks.forEach(t=>{
+            const tdiv = el('div',{class:'task', draggable:true, id:t.id, ondragstart:(ev)=>onDragStart(ev,t)},[
+              el('div',{class:'title'},[t.title]),
+              el('div',{class:'meta'},[ t.projectTitle ? el('span',{class:'tag'},[t.projectTitle]) : '', ' ', t.assignee? getUserName(t.assignee) : 'Unassigned', ' • ', t.priority ])
+            ]);
+            tdiv.dataset.priority = t.priority;
+            tdiv.onclick = ()=> renderTaskDetails(t.projectId,t.id);
+            dropArea.appendChild(tdiv);
+          });
+          colDiv.appendChild(dropArea);
+          kanban.appendChild(colDiv);
+        });
+      }
+    });
+
+    /* ---------- Drag helper used inside search mode ---------- */
+    function onDragStart(ev,task){ ev.dataTransfer.setData('text/plain', JSON.stringify({taskId:task.id, projectId:task.projectId})); }
+    function onDrop(ev,targetStatus){ ev.preventDefault(); const data = JSON.parse(ev.dataTransfer.getData('text/plain')); const t = findTask(data.projectId, data.taskId); if(!t) return; t.status = targetStatus; saveState(); renderAll(); }
+
+    /* ---------- Initial load ---------- */
+    loadState();
+    // ensure we have active user
+    if(!state.activeUserId && state.users.length) state.activeUserId = state.users[0].id;
+    renderAll();
+
+    // Expose small API for console experimentation
+    window.pm = {
+      state, saveState, createProject, createTask, addComment, seedDemo
+    };
+  </script>
+</body>
+</html>
+
